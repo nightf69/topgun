@@ -456,7 +456,7 @@ let state='menu',mode='',T=0,me=null,foes=[],missiles=[],bullets=[],flares=[],tg
 const say=(who,txt,d=4.2)=>radioQ.push([who,txt,d]);
 const tmp=V();
 function clearAll(){for(const j of foes)j.kill();me?.kill();missiles.forEach(m=>scene.remove(m.o));foes=[];missiles=[];bullets=[];flares=[];ps.length=0;tgt=null;me=null;radioQ=[];radioT=0;$('radio').textContent='';ribs.forEach(r=>r.clear())}
-function spawn(n,alt=3000){wave++;const a0=mode=='duel'?rnd(-.6,.6):0;for(let i=0;i<n;i++){const j=new Jet('mig'),h=atan2(me.fwd.x,-me.fwd.z)+a0;j.skill=SKILL[opt.lvl]*rnd(.85,1.05);j.gmax=lerp(4.2,7,j.skill);
+function spawn(n,alt=3000){wave++;const a0=mode=='duel'?rnd(-.6,.6):0;for(let i=0;i<n;i++){const j=new Jet('mig'),h=atan2(me.fwd.x,-me.fwd.z)+a0;j.skill=SKILL[opt.lvl]*rnd(.85,1.05);j.gmax=lerp(2.7,6.8,j.skill);
     j.pos.copy(me.pos).add(V(sin(h),0,-cos(h)).multiplyScalar(7500+i*350)).add(V(cos(h),0,sin(h)).multiplyScalar((i-(n-1)/2)*420));j.pos.y=max(alt+rnd(-300,500),terrain(j.pos.x,j.pos.z)+900);
     const d=me.pos.clone().sub(j.pos).setY(0).normalize();j.vel.copy(d).multiplyScalar(235);j.look(d);foes.push(j)}tgt=foes[0]}
 function start(m){clearAll();mode=m;state='play';phase='';wave=0;phT=0;T=0;stats={kills:0,shots:0,hits:0,fired:0,wire:0,time:0};shake=gl=hitF=0;catT=-1;deck='';apc=false;view=0;endWhy='';snd.last={};ship.position.set(0,0,0);if(demo){demo.kill();demo=null}
@@ -509,6 +509,8 @@ function think(j,dt){const t=me,to=t.pos.clone().sub(j.pos),d=to.length();to.div
     j.bu=(j.bu??0)-dt;if(nose>.9985&&behind>-.35&&d<900&&j.bu<0){j.bu=lerp(2.6,1.3,j.skill);j.bl=lerp(.35,.7,j.skill)}
     if((j.bl=(j.bl??0)-dt)>0&&nose>.995){j.firing=true;shoot(j,dt,lerp(.013,.006,j.skill))}
     if(j.cd<0&&j.msl>0&&nose>.95&&behind>(opt.lvl==2?-1:-.3)&&d>700&&d<lerp(2400,3800,j.skill)&&!missiles.some(m=>m.to===me)){launch(j,me);j.cd=lerp(26,13,j.skill)}}
+  // évitement : si les trajectoires se croisent à moins de 60 m dans les 1,7 s, dégager du côté libre
+  const rp=t.pos.clone().sub(j.pos),rv=t.vel.clone().sub(j.vel),tc=-rp.dot(rv)/max(1,rv.lengthSq());if(tc>0&&tc<1.7){const miss=rp.addScaledVector(rv,tc);if(miss.length()<60){dir=miss.lengthSq()>4?miss.negate().normalize():j.up.clone();dir.addScaledVector(j.up,.5).addScaledVector(j.fwd,.3).normalize();pull=1}}
   const gnd=max(0,terrain(j.pos.x+j.vel.x*4,j.pos.z+j.vel.z*4),terrain(j.pos.x+j.vel.x*2,j.pos.z+j.vel.z*2)),h=j.pos.y+j.vel.y*4.5-gnd;if(h<280){dir.y=max(dir.y,.45+(280-h)/900);dir.normalize();pull=1}
   for(const o of foes)if(o!==j){const s=j.pos.clone().sub(o.pos),q=s.length();if(q<160)dir.addScaledVector(s,.8/q).normalize()}
   steer(j,dir,pull)}
@@ -566,7 +568,7 @@ function stepGame(dt){T+=dt;stats.time+=me.alive&&!(deck=='cat'&&catT<0)?dt:0;ph
   if(me.alive){readInput(dt);stepMe(dt)}
   if(me.alive){const gg=me.g;gl=clamp(gl+(gg>6?(gg-5.6)*.13:gg<-2?.3:-.5)*dt);if(gun&&!deck&&me.ammo>0){me.firing=true;shoot(me,dt);shake=max(shake,.12)}else me.firing=false;
     if(me.hp<60&&random()<dt*30)emit(me.pos.clone().addScaledVector(me.fwd,-9),me.vel.clone().multiplyScalar(.3),2,1,6,me.hp<30?DARK:GREY,.5);
-    if(tgt&&tgt.hp>0&&me.msl>0&&!deck){const l=me.local(tgt.pos),d=l.length(),c=-l.z/d,asp=tgt.fwd.dot(me.fwd);if(c>cos(14*DEG)&&d>280&&d<lerp(3200,5200,asp*.5+.5))me.lock=min(1,me.lock+dt/1.3);else me.lock=max(0,me.lock-dt*2.5)}else me.lock=0;
+    if(tgt&&tgt.hp>0&&me.msl>0&&!deck){const l=me.local(tgt.pos),d=l.length(),c=-l.z/d,asp=tgt.fwd.dot(me.fwd);if(c>cos(18*DEG)&&d>280&&d<lerp(3200,5200,asp*.5+.5))me.lock=min(1,me.lock+dt/1.0);else me.lock=max(0,me.lock-dt*2.5)}else me.lock=0;
     if(!tgt||tgt.hp<=0)tgt=foes.filter(f=>f.hp>0).sort((a,b)=>a.pos.distanceTo(me.pos)-b.pos.distanceTo(me.pos))[0]||null}
   for(const j of foes){if(j.hp>0){think(j,dt);j.step(dt);if(j.hp<55&&random()<dt*40)emit(j.pos.clone().addScaledVector(j.fwd,-6),j.vel.clone().multiplyScalar(.3),2.4,1.2,7,DARK,.6);if(me.alive&&j.pos.distanceTo(me.pos)<11){hurt(j,200);die('Collision en vol.')}}
     else{j.dead-=dt;j.vel.y-=G*dt;j.vel.multiplyScalar(1-dt*.12);j.pos.addScaledVector(j.vel,dt);j.q.multiply(new THREE.Quaternion(j.spin.x*dt/2,j.spin.y*dt/2,j.spin.z*dt/2,1)).normalize();j.axes();emit(j.pos,j.vel.clone().multiplyScalar(.5),rnd(2,4),2,10,DARK,.75);emit(j.pos,j.vel.clone().multiplyScalar(.8),.4,2.5,5,FIRE,.9,.9)}
